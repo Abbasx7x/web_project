@@ -83,6 +83,9 @@ const mapRestaurants = async (places) => {
 
 exports.getRestaurants = async (req, res) => {
   try {
+    const existing = await RestaurantInfo.find().lean();
+    if (existing.length > 0) return res.json(existing);
+
     const places = await fetchRestaurants();
     console.log(`Fetched ${places.length} places from Google API`);
 
@@ -92,7 +95,7 @@ exports.getRestaurants = async (req, res) => {
     restaurants.forEach(r => uniqueMap.set(r.RestaurantID, r));
     const uniqueRestaurants = [...uniqueMap.values()];
 
-    await RestaurantInfo.deleteMany({});
+    if (uniqueRestaurants.length === 0) return res.json([]);
     const result = await RestaurantInfo.insertMany(uniqueRestaurants, { ordered: false });
     console.log(`Inserted ${result.length} of ${uniqueRestaurants.length} restaurants`);
 
@@ -117,17 +120,6 @@ exports.getDbRestaurants = async (req, res) => {
   try {
     const restaurants = await RestaurantInfo.find().lean();
     res.json(restaurants);
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-};
-
-exports.createRestaurants = async (req, res) => {
-  try {
-    const restaurants = req.body;
-    await RestaurantInfo.deleteMany({});
-    const savedRestaurants = await RestaurantInfo.insertMany(restaurants);
-    res.json(savedRestaurants);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

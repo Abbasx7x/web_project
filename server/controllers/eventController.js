@@ -60,13 +60,13 @@ const mapEvents = (events) => {
 
 exports.getGoogleEvents = async (req, res) => {
   try {
+    const existing = await EventInfo.find().lean();
+    if (existing.length > 0) return res.json(existing);
+
     const events = await fetchEvents();
     console.log(`Fetched ${events.length} events from SerpAPI`);
 
-    if (events.length === 0) {
-      const dbEvents = await EventInfo.find().lean();
-      return res.json(dbEvents);
-    }
+    if (events.length === 0) return res.json([]);
 
     const mapped = mapEvents(events);
 
@@ -74,7 +74,6 @@ exports.getGoogleEvents = async (req, res) => {
     mapped.forEach((e, i) => uniqueMap.set(e.EventID, e));
     const uniqueEvents = [...uniqueMap.values()];
 
-    await EventInfo.deleteMany({});
     const result = await EventInfo.insertMany(uniqueEvents, { ordered: false });
     console.log(`Inserted ${result.length} events`);
 
@@ -97,17 +96,6 @@ exports.getDbEvents = async (req, res) => {
   try {
     const events = await EventInfo.find().lean();
     res.json(events);
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-};
-
-exports.createEvents = async (req, res) => {
-  try {
-    const events = req.body;
-    await EventInfo.deleteMany({});
-    const saved = await EventInfo.insertMany(events);
-    res.json(saved);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

@@ -51,6 +51,9 @@ const mapHotels = (places) => {
 
 exports.getGoogleHotels = async (req, res) => {
   try {
+    const existing = await HotelInfo.find().lean();
+    if (existing.length > 0) return res.json(existing);
+
     const places = await fetchHotels();
     console.log(`Fetched ${places.length} hotels from Google API`);
 
@@ -60,7 +63,7 @@ exports.getGoogleHotels = async (req, res) => {
     mapped.forEach(h => uniqueMap.set(h.id, h));
     const uniqueHotels = [...uniqueMap.values()];
 
-    await HotelInfo.deleteMany({});
+    if (uniqueHotels.length === 0) return res.json([]);
     const result = await HotelInfo.insertMany(uniqueHotels, { ordered: false });
     console.log(`Inserted ${result.length} hotels`);
 
@@ -83,17 +86,6 @@ exports.getHotels = async (req, res) => {
   try {
     const hotels = await HotelInfo.find().lean();
     res.json(hotels);
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-};
-
-exports.createHotels = async (req, res) => {
-  try {
-    const hotels = req.body;
-    await HotelInfo.deleteMany({});
-    const saved = await HotelInfo.insertMany(hotels);
-    res.json(saved);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
